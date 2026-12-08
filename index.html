@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventory</title>
+<style>
+  :root {
+    --bg: #13110e;
+    --ink: #e9e3d6;
+    --dim: #8a8273;
+    --faint: #3a352d;
+    --accent: #c9a46a;
+    --serif: "Iowan Old Style", "Charter", "Palatino", Georgia, serif;
+    --sans: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  body { font-family: var(--serif); -webkit-font-smoothing: antialiased; }
+  ::selection { background: var(--accent); color: var(--bg); }
+
+  header, footer {
+    position: fixed; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center;
+    padding: 22px 32px; font-family: var(--sans); font-size: 12px; letter-spacing: .04em; color: var(--dim); z-index: 5;
+  }
+  header { top: 0; }
+  footer { bottom: 0; }
+  .brand { text-transform: uppercase; letter-spacing: .28em; color: var(--ink); opacity: .7; }
+  .links { display: flex; gap: 22px; align-items: center; }
+  button.link { background: none; border: 0; color: var(--dim); font: inherit; cursor: pointer; padding: 0; letter-spacing: inherit; }
+  button.link:hover { color: var(--ink); }
+  #status.off { color: #c96a5a; }
+
+  .bar { position: fixed; top: 0; left: 0; height: 2px; background: var(--accent); opacity: .6; transition: width .4s ease; z-index: 6; }
+
+  main { min-height: 100%; display: flex; justify-content: center; padding: 18vh 32px 140px; }
+  .stage { width: 100%; max-width: 720px; }
+  .chapter { font-family: var(--sans); font-size: 12px; text-transform: uppercase; letter-spacing: .22em; color: var(--accent); }
+  .intro { margin: 14px 0 0; color: var(--dim); font-style: italic; font-size: 17px; line-height: 1.5; max-width: 560px; }
+  h1 { font-weight: 400; font-size: clamp(26px, 3.4vw, 38px); line-height: 1.25; margin: 36px 0 34px; letter-spacing: -.005em; }
+  textarea {
+    width: 100%; min-height: 160px; background: transparent; border: 0; outline: 0; resize: none; overflow: hidden;
+    color: var(--ink); font-family: var(--serif); font-size: 20px; line-height: 1.6; caret-color: var(--accent); padding: 0;
+    border-left: 1px solid var(--faint); padding-left: 22px; transition: border-color .3s;
+  }
+  textarea:focus { border-left-color: var(--accent); }
+  textarea::placeholder { color: var(--faint); font-style: italic; }
+  .dig { margin-top: 28px; padding-left: 23px; color: var(--dim); font-size: 17px; line-height: 1.5; opacity: 0; transform: translateY(6px); transition: opacity .6s, transform .6s; }
+  .dig.on { opacity: 1; transform: none; }
+  .dig b { font-family: var(--sans); font-weight: 500; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); display: block; margin-bottom: 6px; }
+
+  .nav { display: flex; gap: 26px; align-items: center; }
+  .nav button { background: none; border: 1px solid var(--faint); color: var(--ink); font: inherit; padding: 9px 16px; border-radius: 999px; cursor: pointer; }
+  .nav button:hover { border-color: var(--dim); }
+  .nav button:disabled { opacity: .25; cursor: default; }
+  kbd { font-family: var(--sans); font-size: 11px; color: var(--dim); }
+
+  .overlay { position: fixed; inset: 0; background: rgba(19,17,14,.97); z-index: 10; overflow-y: auto; display: none; padding: 90px 32px 80px; }
+  .overlay.open { display: block; }
+  .overlay .inner { max-width: 720px; margin: 0 auto; }
+  .overlay .close { position: fixed; top: 22px; right: 32px; font-family: var(--sans); font-size: 12px; }
+  .toc h2, .read h2 { font-family: var(--sans); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .22em; color: var(--accent); margin: 44px 0 14px; }
+  .toc a { display: flex; gap: 14px; color: var(--ink); text-decoration: none; padding: 7px 0; font-size: 17px; line-height: 1.4; opacity: .82; cursor: pointer; }
+  .toc a:hover { opacity: 1; }
+  .toc a .dot { flex: 0 0 8px; height: 8px; margin-top: 8px; border-radius: 50%; border: 1px solid var(--dim); }
+  .toc a.done .dot { background: var(--accent); border-color: var(--accent); }
+  .toc a.here { color: var(--accent); }
+  .read h3 { font-weight: 400; font-size: 19px; color: var(--dim); margin: 30px 0 10px; line-height: 1.4; }
+  .read p { font-size: 19px; line-height: 1.65; margin: 0; white-space: pre-wrap; }
+  .empty { color: var(--dim); font-style: italic; }
+
+  .welcome h1 { margin-top: 0; }
+  .welcome p { color: var(--dim); font-size: 18px; line-height: 1.6; max-width: 600px; }
+  .welcome p em { color: var(--ink); font-style: normal; }
+  .welcome .go { margin-top: 34px; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<header>
+  <span class="brand">Inventory</span>
+  <span class="links">
+    <span id="status">…</span>
+    <button class="link" id="tocBtn">Contents <kbd>esc</kbd></button>
+    <button class="link" id="readBtn">Read back</button>
+  </span>
+</header>
+
+<main><div class="stage" id="stage"></div></main>
+
+<footer>
+  <span id="count"></span>
+  <span class="nav">
+    <kbd>⌘⇧↵ back · ⌘↵ next</kbd>
+    <button id="prev">Back</button>
+    <button id="next">Next</button>
+  </span>
+</footer>
+
+<div class="overlay" id="toc"><button class="link close" data-close>Close</button><div class="inner toc" id="tocInner"></div></div>
+<div class="overlay" id="read"><button class="link close" data-close>Close</button><div class="inner read" id="readInner"></div></div>
+
+<script>
+const CHAPTERS = [
+  { key: "evidence", title: "I · Evidence", intro: "Start with what your life already proves, not what you would like to be true. Behaviour lies less than self-description.", qs: [
+    ["Over the last five years, what did you keep coming back to when nobody paid you for it and nobody was watching?", "Which part of it, exactly: the subject, the activity, or the state it put you in?"],
+    ["List the projects you dropped. What was true at the moment you lost interest in each one?", "Find the common moment. Was it when it became predictable, when it became a job, or when it became someone else's?"],
+    ["What do you spend money on without hesitating that others find excessive? What do you refuse to pay for that others find normal?", "What does that pair say you value more than comfort or approval?"],
+    ["When you lose track of time, what are your hands and your mind doing?", "Has this been true since childhood? If not, when did it start?"],
+    ["What have people asked you for help with, again and again, since you were young?", "Do you enjoy giving that help, or are you just good at it? Those are different lives."],
+  ]},
+  { key: "friction", title: "II · Friction", intro: "Anger, envy and contempt are values in bad clothes. Follow them.", qs: [
+    ["What makes you angry in a way that seems out of proportion to other people?", "Name the value being violated, in one word."],
+    ["Who do you envy? Not admire. Envy. What exactly do they have?", "Envy points at a want you have not allowed yourself. What is the want?"],
+    ["What kind of person do you lose respect for instantly?", "Where is that trait in you, even a little?"],
+    ["Which compliment would irritate you? Which one would land deep and stay for years?", "Why does the first one feel like an insult?"],
+    ["What do you pretend to care about?", "Who are you pretending for?"],
+  ]},
+  { key: "conviction", title: "III · Conviction", intro: "What you would defend when it costs you something.", qs: [
+    ["What do you believe that most smart people around you disagree with?", "How would you know if you were wrong about it?"],
+    ["What would you keep doing even if it guaranteed you would be misunderstood for ten years?", "Are you doing it now? If not, what is the toll you are not paying?"],
+    ["What is a rule you live by that you have never said out loud?", "Where did you learn it, and does it still serve you?"],
+    ["Where do you think the world is lying to itself?", "Where are you lying to yourself in the same way?"],
+    ["What did you change your mind about in the last three years, and what did changing it cost you?", "What belief are you protecting right now from the same fate?"],
+  ]},
+  { key: "origin", title: "IV · Origin", intro: "Part of what you call yourself was installed before you could consent to it.", qs: [
+    ["What did you decide about the world before you were twelve?", "Is it still running? Where do you see it in your decisions this year?"],
+    ["What were you praised for as a child? Are you still performing it?", "What would happen if you stopped?"],
+    ["Whose voice do you hear when you judge yourself? What does it say, word for word?", "Would you let that person speak to a friend of yours that way?"],
+    ["What did your family consider success? Where do you obey it, and where do you rebel against it?", "Rebelling is still taking orders from it. What would you want if it had never existed?"],
+    ["If you could show a stranger one moment of your life to explain who you are, which one?", "Why that one and not a proud one?"],
+  ]},
+  { key: "shadow", title: "V · Shadow", intro: "The parts you manage instead of show.", qs: [
+    ["What are you afraid people will find out about you?", "If they found out tomorrow, what would actually happen?"],
+    ["What do you keep postponing that you know matters? What is the real reason, not the logistical one?", "What would you have to admit about yourself to start?"],
+    ["If everything you start next year failed publicly, what would remain of you that you would still respect?", "Is that the thing you are building around, or something else?"],
+    ["Which part of you do you hide in professional settings?", "What would it cost to let 10% of it show?"],
+    ["What do you do to feel in control when things are uncertain?", "What is that control protecting you from feeling?"],
+  ]},
+  { key: "stripped", title: "VI · Stripped", intro: "Remove the context and see what survives.", qs: [
+    ["Remove your money, your audience, your skills and your network. What is left that is still you?", "Is that enough for you? Be honest about the answer."],
+    ["You move to a city where nobody knows you and you have no online presence. What do you do in the first month?", "Who do you try to become there that you cannot be here?"],
+    ["What would you do every day if you knew it would never become a business?", "Why does it have to become one?"],
+    ["Complete “I am the kind of person who…” five times.", "Now cross out the ones that are aspirations, not facts. What is left?"],
+    ["Describe an ordinary Tuesday in ten years, hour by hour.", "What stops you from living 30% of that Tuesday now?"],
+  ]},
+  { key: "others", title: "VII · Others", intro: "Some of you is only visible from outside.", qs: [
+    ["Who do you become around people you admire? Around people who admire you?", "Which of the two is closer to the truth?"],
+    ["What do the people who love you most worry about for you?", "Are they right?"],
+    ["When you are at your best with someone, what are you doing for them?", "Do you do that for yourself?"],
+    ["Who are you loyal to, and who are you loyal to out of guilt?", "What would change if the second list were empty?"],
+  ]},
+  { key: "ending", title: "VIII · Ending", intro: "Work backward from the end.", qs: [
+    ["At eighty, what would make you feel you betrayed yourself?", "Are you on that path right now, even slightly?"],
+    ["Where did your attention go this past month? What do you want to be true about where it went, over a lifetime?", "Attention is the only thing you really spend. What is the gap?"],
+    ["What problem would you be glad to spend your life never fully solving?", "Has every project you started been an attempt at it?"],
+    ["Write your obituary in three sentences, without mentioning a company, a job or a title.", "What would the people who knew you add that you left out?"],
+    ["What is the sentence about yourself you would most resist hearing?", "Write it anyway. Then write what is true in it."],
+  ]},
+  { key: "pattern", title: "IX · Pattern", intro: "Do this last, ideally on another day. Use “Read back” first.", qs: [
+    ["Reading everything back: which words, images or situations came up three times or more?", "What do they have in common?"],
+    ["Where did you contradict yourself? Which side is who you are, and which is who you would like to be?", "Is the gap something to close or something to accept?"],
+    ["Write one sentence that would still be true of you if you changed country, career and friends.", "Cut it until it would make you slightly uncomfortable to say out loud."],
+    ["What is one thing you will do differently this week because of what you wrote here?", "When exactly?"],
+  ]},
+];
+
+const QS = [];
+CHAPTERS.forEach(c => c.qs.forEach(([q, dig], i) => QS.push({ id: `${c.key}-${i + 1}`, chapter: c.title, intro: i === 0 ? c.intro : null, q, dig })));
+
+const $ = id => document.getElementById(id);
+let answers = {}, idx = -1, online = false, folder = "", saveTimer = null;
+
+function setStatus(text, off) { $("status").textContent = text; $("status").className = off ? "off" : ""; }
+
+async function boot() {
+  try { answers = JSON.parse(localStorage.getItem("inventory") || "{}"); } catch { answers = {}; }
+  try {
+    const r = await fetch("/api/answers");
+    const d = await r.json();
+    online = true; folder = d.folder;
+    for (const [k, v] of Object.entries(d.answers)) answers[k] = v.text;
+    setStatus(`Saving to ${folder}`);
+  } catch {
+    setStatus("Not saving to disk: run python3 server.py", true);
+  }
+  const last = parseInt(localStorage.getItem("inventory-pos") ?? "-1", 10);
+  go(isNaN(last) ? -1 : last);
+}
+
+function save(i) {
+  const item = QS[i]; if (!item) return;
+  localStorage.setItem("inventory", JSON.stringify(answers));
+  if (!online) return;
+  fetch("/api/answer", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: item.id, order: i, chapter: item.chapter, question: item.q, text: answers[item.id] || "" }) })
+    .then(r => r.json()).then(d => setStatus(`Saved ${d.updated.slice(11, 16)} · ${folder}`))
+    .catch(() => setStatus("Save failed: is server.py still running?", true));
+}
+
+function flush() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; save(idx); } }
+
+function grow(t) { t.style.height = "auto"; t.style.height = Math.max(160, t.scrollHeight) + "px"; }
+
+function go(i) {
+  flush();
+  idx = Math.max(-1, Math.min(QS.length - 1, i));
+  localStorage.setItem("inventory-pos", idx);
+  const done = QS.filter(q => (answers[q.id] || "").trim()).length;
+  $("bar").style.width = `${(done / QS.length) * 100}%`;
+  $("prev").disabled = idx <= -1;
+  $("next").textContent = idx === QS.length - 1 ? "Done" : "Next";
+
+  if (idx === -1) {
+    $("count").textContent = `${QS.length} questions · ${done} answered`;
+    $("stage").innerHTML = `<div class="welcome">
+      <h1>Who you are when the project changes.</h1>
+      <p>These questions are not about any company or any plan. They are about the person who keeps showing up across all of them, whether you notice it or not.</p>
+      <p><em>Your first answer is usually the rehearsed one.</em> Once you start writing, a second, harder question appears under each one. Answer that too.</p>
+      <p>Any language. No order required. Skip what does not land and come back. Nothing leaves this machine${online ? `: every keystroke saves to <em>${folder}</em>` : ""}.</p>
+      <div class="nav go"><button onclick="go(0)">Begin</button></div></div>`;
+    return;
+  }
+
+  const item = QS[idx];
+  $("count").textContent = `${idx + 1} / ${QS.length}`;
+  $("stage").innerHTML = `
+    <div class="chapter">${item.chapter}</div>
+    ${item.intro ? `<p class="intro">${item.intro}</p>` : ""}
+    <h1>${item.q}</h1>
+    <textarea id="ans" placeholder="Write the honest version." spellcheck="true"></textarea>
+    <div class="dig" id="dig"><b>One layer down</b>${item.dig}</div>`;
+  const t = $("ans");
+  t.value = answers[item.id] || "";
+  grow(t);
+  const updateDig = () => $("dig").classList.toggle("on", t.value.trim().length > 40);
+  updateDig();
+  t.addEventListener("input", () => {
+    answers[item.id] = t.value; grow(t); updateDig();
+    clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; save(idx); }, 600);
+  });
+  t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+  window.scrollTo(0, 0);
+}
+
+function openOverlay(id) {
+  flush();
+  if (id === "toc") {
+    let html = "", last = null;
+    QS.forEach((q, i) => {
+      if (q.chapter !== last) { html += `<h2>${q.chapter}</h2>`; last = q.chapter; }
+      const cls = [(answers[q.id] || "").trim() ? "done" : "", i === idx ? "here" : ""].join(" ");
+      html += `<a class="${cls}" data-i="${i}"><span class="dot"></span><span>${q.q}</span></a>`;
+    });
+    $("tocInner").innerHTML = html;
+  } else {
+    let html = "", last = null, any = false;
+    QS.forEach(q => {
+      const a = (answers[q.id] || "").trim(); if (!a) return; any = true;
+      if (q.chapter !== last) { html += `<h2>${q.chapter}</h2>`; last = q.chapter; }
+      html += `<h3>${q.q}</h3><p></p>`;
+    });
+    $("readInner").innerHTML = any ? html : `<p class="empty">Nothing written yet.</p>`;
+    const ps = $("readInner").querySelectorAll("p:not(.empty)");
+    QS.filter(q => (answers[q.id] || "").trim()).forEach((q, k) => { ps[k].textContent = answers[q.id].trim(); });
+  }
+  $(id).classList.add("open");
+}
+function closeOverlays() { document.querySelectorAll(".overlay").forEach(o => o.classList.remove("open")); $("ans")?.focus(); }
+
+$("tocInner").addEventListener("click", e => { const a = e.target.closest("a[data-i]"); if (a) { closeOverlays(); go(+a.dataset.i); } });
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = closeOverlays);
+$("tocBtn").onclick = () => openOverlay("toc");
+$("readBtn").onclick = () => openOverlay("read");
+$("prev").onclick = () => go(idx - 1);
+$("next").onclick = () => idx === QS.length - 1 ? openOverlay("read") : go(idx + 1);
+
+document.addEventListener("keydown", e => {
+  const anyOpen = document.querySelector(".overlay.open");
+  if (e.key === "Escape") { anyOpen ? closeOverlays() : openOverlay("toc"); e.preventDefault(); return; }
+  if (anyOpen) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); e.shiftKey ? go(idx - 1) : (idx === QS.length - 1 ? openOverlay("read") : go(idx + 1)); }
+});
+window.addEventListener("beforeunload", flush);
+
+boot();
+</script>
+</body>
+</html>

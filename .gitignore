@@ -1,0 +1,4 @@
+answers/
+*.tmp
+.gstack/
+.DS_Store
