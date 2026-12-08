@@ -179,7 +179,15 @@ async function boot() {
     const r = await fetch("/api/answers");
     const d = await r.json();
     online = true; folder = d.folder;
-    for (const [k, v] of Object.entries(d.answers)) answers[k] = v.text;
+    // The browser copy is written on every keystroke, before the disk save, so it is never older.
+    // Keep it when it differs and push it to disk: text typed while the server was down is recovered.
+    const unsynced = [];
+    for (const [k, v] of Object.entries(d.answers)) {
+      const mine = answers[k];
+      if (mine && mine.trim() && mine !== v.text) unsynced.push(k); else answers[k] = v.text;
+    }
+    for (const k of Object.keys(answers)) if (!d.answers[k] && (answers[k] || "").trim()) unsynced.push(k);
+    unsynced.forEach(k => { const i = QS.findIndex(q => q.id === k); if (i >= 0) save(i); });
     setStatus(`Saving to ${folder}`);
   } catch {
     setStatus("Not saving to disk: run python3 server.py", true);
