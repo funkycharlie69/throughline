@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Inventory</title>
+<title>Throughline</title>
 <style>
   :root {
     --bg: #13110e;
@@ -78,7 +78,7 @@
 <body>
 <div class="bar" id="bar"></div>
 <header>
-  <span class="brand">Inventory</span>
+  <span class="brand">Throughline</span>
   <span class="links">
     <span id="status">…</span>
     <button class="link" id="tocBtn">Contents <kbd>esc</kbd></button>
@@ -174,7 +174,7 @@ let answers = {}, idx = -1, online = false, folder = "", saveTimer = null;
 function setStatus(text, off) { $("status").textContent = text; $("status").className = off ? "off" : ""; }
 
 async function boot() {
-  try { answers = JSON.parse(localStorage.getItem("inventory") || "{}"); } catch { answers = {}; }
+  try { answers = JSON.parse(localStorage.getItem("throughline") || "{}"); } catch { answers = {}; }
   try {
     const r = await fetch("/api/answers");
     const d = await r.json();
@@ -184,13 +184,13 @@ async function boot() {
   } catch {
     setStatus("Not saving to disk: run python3 server.py", true);
   }
-  const last = parseInt(localStorage.getItem("inventory-pos") ?? "-1", 10);
+  const last = parseInt(localStorage.getItem("throughline-pos") ?? "-1", 10);
   go(isNaN(last) ? -1 : last);
 }
 
 function save(i) {
   const item = QS[i]; if (!item) return;
-  localStorage.setItem("inventory", JSON.stringify(answers));
+  localStorage.setItem("throughline", JSON.stringify(answers));
   if (!online) return;
   fetch("/api/answer", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id: item.id, order: i, chapter: item.chapter, question: item.q, text: answers[item.id] || "" }) })
@@ -205,7 +205,7 @@ function grow(t) { t.style.height = "auto"; t.style.height = Math.max(160, t.scr
 function go(i) {
   flush();
   idx = Math.max(-1, Math.min(QS.length - 1, i));
-  localStorage.setItem("inventory-pos", idx);
+  localStorage.setItem("throughline-pos", idx);
   const done = QS.filter(q => (answers[q.id] || "").trim()).length;
   $("bar").style.width = `${(done / QS.length) * 100}%`;
   $("prev").disabled = idx <= -1;

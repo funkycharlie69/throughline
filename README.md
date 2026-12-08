@@ -1,4 +1,4 @@
-# Inventory
+# Throughline
 
 43 questions about who you are underneath whatever project you happen to be working on. One question per screen, and once you have written something, a harder second question appears below it.
 
@@ -9,8 +9,8 @@ Everything stays on your machine. Answers save as you type to `answers/` inside 
 Needs Python 3 (already on macOS). No dependencies.
 
 ```sh
-git clone https://github.com/funkycharlie69/inventory.git
-cd inventory
+git clone https://github.com/funkycharlie69/throughline.git
+cd throughline
 python3 server.py
 ```
 
@@ -20,7 +20,7 @@ It opens `http://127.0.0.1:4747` in your browser. Keep the terminal open while y
 
 Paste this into Claude Code, Codex or similar:
 
-> Clone https://github.com/funkycharlie69/inventory and run `python3 server.py` in it. Do not read the answers folder.
+> Clone https://github.com/funkycharlie69/throughline and run `python3 server.py` in it. Do not read the answers folder.
 
 ## Where your answers go
 
